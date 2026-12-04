@@ -1,5 +1,8 @@
-# Exclude legacy Laravel backend (NestJS + React only)
+# Exclude legacy Laravel backend and outdated Laravel docs (NestJS + React only)
 backend/
+architectural_evaluation.md
+walkthrough.md
+clean_architecture.jpg
 
 # Environment variables & secrets
 .env
