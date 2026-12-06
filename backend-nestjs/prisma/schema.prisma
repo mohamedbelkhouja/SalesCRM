@@ -18,6 +18,7 @@ model activity_logs {
   updated_at DateTime? @updatedAt @db.Timestamp(0)
   users      users?    @relation(fields: [user_id], references: [id], onDelete: SetNull, onUpdate: Restrict)
 
+  @@index([created_at])
   @@index([record_id])
   @@index([table_name])
   @@index([user_id])
@@ -66,6 +67,7 @@ model contacts {
   @@index([avis])
   @@index([client_id])
   @@index([commercial_id])
+  @@index([commercial_id, date_contact])
   @@index([date_contact])
   @@index([service_id])
   @@index([type_contact])
@@ -126,6 +128,7 @@ model rendez_vous {
 
   @@index([client_id])
   @@index([commercial_id])
+  @@index([commercial_id, date_rdv])
   @@index([contact_id])
   @@index([date_rdv])
   @@index([etat])

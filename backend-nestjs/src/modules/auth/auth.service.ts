@@ -4,8 +4,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../database/prisma.service';
+import { comparePassword, hashPassword } from '../../common/utils/password.util';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
@@ -21,7 +21,11 @@ export class AuthService {
       where: { email: loginDto.email },
     });
 
-    if (!user || !bcrypt.compareSync(loginDto.password, user.password)) {
+    const isPasswordValid = user
+      ? await comparePassword(loginDto.password, user.password)
+      : false;
+
+    if (!user || !isPasswordValid) {
       throw new HttpException(
         {
           message: 'Les identifiants fournis sont incorrects.',
@@ -85,7 +89,7 @@ export class AuthService {
       throw new HttpException({ message: 'Unauthenticated.' }, HttpStatus.UNAUTHORIZED);
     }
 
-    if (!bcrypt.compareSync(dto.current_password, dbUser.password)) {
+    if (!(await comparePassword(dto.current_password, dbUser.password))) {
       throw new HttpException(
         {
           message: 'Le mot de passe actuel est incorrect.',
@@ -109,7 +113,7 @@ export class AuthService {
       );
     }
 
-    const hashedPassword = bcrypt.hashSync(dto.password, 12);
+    const hashedPassword = await hashPassword(dto.password);
 
     const updatedUser = await this.prisma.users.update({
       where: { id: dbUser.id },

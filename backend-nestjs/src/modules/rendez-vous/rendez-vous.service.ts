@@ -147,28 +147,28 @@ export class RendezVousService {
     const formattedDate = created.date_rdv.toISOString().split('T')[0];
     const heureString = formatHeure(created.heure);
 
-    // 1. Inline Activity Logging
-    await this.activityLogService.log({
-      userId: user.id ?? Number(created.commercial_id),
-      action: 'create_appointment',
-      tableName: 'rendez_vous',
-      recordId: created.id,
-      details: {
-        client_id: Number(created.client_id),
-        service_id: Number(created.service_id),
-        date_rdv: formattedDate,
-        heure: heureString,
-        etat: created.etat,
-      },
-    });
-
-    // 2. Notification & Mail to commercial
-    const commercial = await this.prisma.users.findUnique({
-      where: { id: commercialId },
-    });
-    const service = await this.prisma.services.findUnique({
-      where: { id: BigInt(dto.service_id) },
-    });
+    // 1. Parallel Activity Logging + fetch commercial & service
+    const [, commercial, service] = await Promise.all([
+      this.activityLogService.log({
+        userId: user.id ?? Number(created.commercial_id),
+        action: 'create_appointment',
+        tableName: 'rendez_vous',
+        recordId: created.id,
+        details: {
+          client_id: Number(created.client_id),
+          service_id: Number(created.service_id),
+          date_rdv: formattedDate,
+          heure: heureString,
+          etat: created.etat,
+        },
+      }),
+      this.prisma.users.findUnique({
+        where: { id: commercialId },
+      }),
+      this.prisma.services.findUnique({
+        where: { id: BigInt(dto.service_id) },
+      }),
+    ]);
 
     if (commercial) {
       const titre = 'Rendez-vous commercial imminent';
@@ -190,14 +190,17 @@ export class RendezVousService {
         },
       });
 
-      await this.mailService.sendRdvNotificationEmail(commercial, {
-        clientName,
-        entreprise: client.entreprise,
-        serviceName,
-        dateStr,
-        heureStr: heureString,
-        remarque: created.remarque,
-      });
+      // Fire-and-forget SMTP email so slow mail servers don't delay API response
+      void this.mailService
+        .sendRdvNotificationEmail(commercial, {
+          clientName,
+          entreprise: client.entreprise,
+          serviceName,
+          dateStr,
+          heureStr: heureString,
+          remarque: created.remarque,
+        })
+        .catch(() => undefined);
     }
 
     return {

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import api from '../services/api';
+import api, { warmupApi } from '../services/api';
 
 export interface User {
   id: number;
@@ -41,18 +41,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const savedUser = localStorage.getItem('crm-user') || sessionStorage.getItem('crm-user');
 
     if (savedToken && savedUser) {
-      setToken(savedToken);
-      setUser(JSON.parse(savedUser));
-      
       try {
+        setToken(savedToken);
+        setUser(JSON.parse(savedUser));
+        // Unblock UI immediately with cached user while validating token in background
+        setLoading(false);
+
         const response = await api.get('/me');
         setUser(response.data.user);
         const currentStorage = localStorage.getItem('crm-token') ? localStorage : sessionStorage;
         currentStorage.setItem('crm-user', JSON.stringify(response.data.user));
       } catch (error) {
         logoutLocal();
+      } finally {
+        setLoading(false);
       }
+      return;
     }
+
+    warmupApi();
     setLoading(false);
   };
 

@@ -1,20 +1,21 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import DashboardLayout from './layouts/DashboardLayout';
 import Login from './pages/auth/Login';
-import ChangePassword from './pages/auth/ChangePassword';
-import Dashboard from './pages/Dashboard';
-import Clients from './pages/Clients';
-import Contacts from './pages/Contacts';
-import Reminders from './pages/Reminders';
-import Appointments from './pages/Appointments';
-import UserManagement from './pages/admin/UserManagement';
-import ServiceManagement from './pages/admin/ServiceManagement';
-import ActivityLogs from './pages/admin/ActivityLogs';
-import Profile from './pages/Profile';
-import Calendars from './pages/Calendars';
+
+const ChangePassword = lazy(() => import('./pages/auth/ChangePassword'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Clients = lazy(() => import('./pages/Clients'));
+const Contacts = lazy(() => import('./pages/Contacts'));
+const Reminders = lazy(() => import('./pages/Reminders'));
+const Appointments = lazy(() => import('./pages/Appointments'));
+const UserManagement = lazy(() => import('./pages/admin/UserManagement'));
+const ServiceManagement = lazy(() => import('./pages/admin/ServiceManagement'));
+const ActivityLogs = lazy(() => import('./pages/admin/ActivityLogs'));
+const Profile = lazy(() => import('./pages/Profile'));
+const Calendars = lazy(() => import('./pages/Calendars'));
 
 const LoadingScreen = () => (
   <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0b0f19]">
@@ -70,7 +71,8 @@ const RoleRoute: React.FC<{ children: React.ReactNode; allowedRole: 'admin' | 'c
 
 const AppRoutes: React.FC = () => {
   return (
-    <Routes>
+    <Suspense fallback={<LoadingScreen />}>
+      <Routes>
       <Route path="/login" element={<Login />} />
 
       <Route path="/change-password" element={
@@ -117,7 +119,8 @@ const AppRoutes: React.FC = () => {
       } />
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 };
 

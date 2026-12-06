@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { warmupApi } from '../../services/api';
 import { useNavigate } from 'react-router-dom';
 import {
   Mail,
@@ -27,6 +28,21 @@ const Login: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSlowWakeup, setIsSlowWakeup] = useState(false);
+
+  // Wake sleeping free-tier backend as soon as the login screen opens
+  useEffect(() => {
+    warmupApi();
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setIsSlowWakeup(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsSlowWakeup(true), 3000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -237,7 +253,7 @@ const Login: React.FC = () => {
                 {isLoading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Connexion en cours...</span>
+                    <span>{isSlowWakeup ? 'Démarrage du serveur...' : 'Connexion en cours...'}</span>
                   </>
                 ) : (
                   <>
@@ -246,6 +262,12 @@ const Login: React.FC = () => {
                   </>
                 )}
               </button>
+
+              {isSlowWakeup && (
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                  Le serveur gratuit sort de veille, cela peut prendre quelques secondes au premier accès.
+                </p>
+              )}
 
             </form>
           </div>

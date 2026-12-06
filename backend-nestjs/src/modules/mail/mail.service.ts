@@ -18,6 +18,9 @@ export class MailService {
         port,
         secure: port === 465,
         auth: { user, pass },
+        connectionTimeout: 4000,
+        greetingTimeout: 4000,
+        socketTimeout: 6000,
       });
     } else {
       this.logger.warn('SMTP configuration incomplete. Emails will not be sent.');

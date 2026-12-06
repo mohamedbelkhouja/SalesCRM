@@ -101,8 +101,8 @@ export class ContactsService {
       },
     });
 
-    // Inline Activity Logging
-    await this.activityLogService.log({
+    // Inline Activity Logging (parallelized with optional rappel creation)
+    const logPromise = this.activityLogService.log({
       userId: user.id ?? Number(contact.commercial_id),
       action: 'create_contact',
       tableName: 'contacts',
@@ -116,27 +116,29 @@ export class ContactsService {
     });
 
     if (dto.date_rappel && dto.date_rappel.trim() !== '') {
-      await this.prisma.rappels.create({
-        data: {
-          contact_id: contact.id,
-          client_id: contact.client_id,
-          service_id: contact.service_id,
-          date_rappel: new Date(dto.date_rappel),
-          etat: 'En attente',
-          raison: null,
-          created_at: now,
-          updated_at: now,
-        },
-      });
+      const [, createdRappel] = await Promise.all([
+        logPromise,
+        this.prisma.rappels.create({
+          data: {
+            contact_id: contact.id,
+            client_id: contact.client_id,
+            service_id: contact.service_id,
+            date_rappel: new Date(dto.date_rappel),
+            etat: 'En attente',
+            raison: null,
+            created_at: now,
+            updated_at: now,
+          },
+        }),
+      ]);
 
-      const withRappels = await this.prisma.contacts.findUnique({
-        where: { id: contact.id },
-        include: { rappels: true },
-      });
-
-      return withRappels;
+      return {
+        ...contact,
+        rappels: [createdRappel],
+      };
     }
 
+    await logPromise;
     return contact;
   }
 }

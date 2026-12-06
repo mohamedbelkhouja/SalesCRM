@@ -3,9 +3,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
+import { hashPassword } from '../../common/utils/password.util';
 import { MailService } from '../mail/mail.service';
 import { ActivityLogService } from '../activity-logs/activity-logs.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -65,7 +65,7 @@ export class UsersService {
       temporaryPassword += chars[bytes[i] % chars.length];
     }
 
-    const hashedPassword = bcrypt.hashSync(temporaryPassword, 12);
+    const hashedPassword = await hashPassword(temporaryPassword);
     const now = new Date();
 
     const created = await this.prisma.users.create({
@@ -81,30 +81,27 @@ export class UsersService {
       },
     });
 
-    // Activity Log
-    await this.activityLogService.log({
-      userId: adminUser.id,
-      action: 'Création du compte commercial',
-      tableName: 'users',
-      recordId: created.id,
-      details: {
-        admin: {
-          id: adminUser.id,
-          name: adminUser.name,
-          email: adminUser.email,
+    const [, emailSent] = await Promise.all([
+      this.activityLogService.log({
+        userId: adminUser.id,
+        action: 'Création du compte commercial',
+        tableName: 'users',
+        recordId: created.id,
+        details: {
+          admin: {
+            id: adminUser.id,
+            name: adminUser.name,
+            email: adminUser.email,
+          },
+          commercial: {
+            id: Number(created.id),
+            name: created.name,
+            email: created.email,
+          },
         },
-        commercial: {
-          id: Number(created.id),
-          name: created.name,
-          email: created.email,
-        },
-      },
-    });
-
-    const emailSent = await this.mailService.sendCommercialWelcomeEmail(
-      created,
-      temporaryPassword,
-    );
+      }),
+      this.mailService.sendCommercialWelcomeEmail(created, temporaryPassword),
+    ]);
 
     const message = emailSent
       ? 'Le compte commercial a été créé avec succès. Les identifiants de connexion ont été envoyés par email.'
@@ -157,7 +154,7 @@ export class UsersService {
     };
 
     if (dto.password && dto.password.trim() !== '') {
-      updateData.password = bcrypt.hashSync(dto.password, 12);
+      updateData.password = await hashPassword(dto.password);
     }
 
     const updated = await this.prisma.users.update({

@@ -11,6 +11,14 @@ const api = axios.create({
   },
 });
 
+let lastWarmupAt = 0;
+export const warmupApi = () => {
+  const now = Date.now();
+  if (now - lastWarmupAt < 60000) return;
+  lastWarmupAt = now;
+  api.get('/health').catch(() => {});
+};
+
 // Request interceptor to inject Sanctum auth token
 api.interceptors.request.use(
   (config) => {

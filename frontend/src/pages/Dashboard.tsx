@@ -93,20 +93,20 @@ const Dashboard: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load dropdown values
+  // Load dropdown values in parallel
   const loadFiltersData = async () => {
     try {
-      // Get services
-      const resServices = await api.get('/services');
-      setServices(resServices.data);
+      const [resServices, resRegions, resComm] = await Promise.all([
+        api.get('/services'),
+        api.get('/clients/regions'),
+        user?.role === 'admin' ? api.get('/users') : Promise.resolve(null),
+      ]);
 
-      if (user?.role === 'admin') {
-        const resComm = await api.get('/users');
+      setServices(resServices.data);
+      setRegions(resRegions.data);
+      if (resComm) {
         setCommerciaux(resComm.data);
       }
-
-      const resRegions = await api.get('/clients/regions');
-      setRegions(resRegions.data);
     } catch (error) {
       console.error(error);
     }
@@ -122,22 +122,26 @@ const Dashboard: React.FC = () => {
       if (startDate) params.start_date = startDate;
       if (endDate) params.end_date = endDate;
 
-      const response = await api.get('/statistics', { params });
-      
+      const isCommercial = user?.role === 'commercial';
+      const [response, resRdv, resRappels] = await Promise.all([
+        api.get('/statistics', { params }),
+        isCommercial ? api.get('/rendez-vous') : Promise.resolve(null),
+        isCommercial ? api.get('/rappels') : Promise.resolve(null),
+      ]);
+
       setSummary(response.data.summary);
       setPeriodData(response.data.period_data);
       setRegionData(response.data.region_data);
       setCommercialData(response.data.commercial_data);
       setServiceData(response.data.service_data || []);
 
-      // Fetch today's appointments and pending reminders for Commercial dashboard
-      if (user?.role === 'commercial') {
-        const resRdv = await api.get('/rendez-vous');
+      if (resRdv) {
         const todayStr = new Date().toISOString().split('T')[0];
         const todayRdvs = resRdv.data.filter((r: any) => r.date_rdv === todayStr && r.etat === 'Planifié');
         setTodayAppointments(todayRdvs);
+      }
 
-        const resRappels = await api.get('/rappels');
+      if (resRappels) {
         const pending = resRappels.data.filter((r: any) => r.etat === 'En attente').slice(0, 5);
         setPendingReminders(pending);
       }

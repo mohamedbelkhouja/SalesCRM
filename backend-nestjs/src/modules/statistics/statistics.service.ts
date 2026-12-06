@@ -39,11 +39,14 @@ export class StatisticsService {
           ? Number(filters.commercial_id)
           : null;
 
-    const summary = await this.calculateConversionSummary(filters, commercialId);
-    const periodData = await this.calculatePeriodStats(filters, commercialId);
-    const regionData = await this.calculateRegionStats(filters, commercialId);
-    const commercialData = await this.calculateCommercialStats(filters, commercialId);
-    const serviceData = await this.calculateServiceStats(filters, commercialId);
+    const [summary, periodData, regionData, commercialData, serviceData] =
+      await Promise.all([
+        this.calculateConversionSummary(filters, commercialId),
+        this.calculatePeriodStats(filters, commercialId),
+        this.calculateRegionStats(filters, commercialId),
+        this.calculateCommercialStats(filters, commercialId),
+        this.calculateServiceStats(filters, commercialId),
+      ]);
 
     return {
       summary,
@@ -113,16 +116,17 @@ export class StatisticsService {
     const contactWhere = this.buildContactWhere(filters, commercialId);
     const rdvWhere = this.buildRdvWhere(filters, commercialId);
 
-    const totalContacts = await this.prisma.contacts.count({ where: contactWhere });
-    const totalAppointments = await this.prisma.rendez_vous.count({ where: rdvWhere });
-
-    const validatedSales = await this.prisma.rendez_vous.count({
-      where: {
-        ...rdvWhere,
-        etat: 'Réalisé',
-        resultat: 'Validé',
-      },
-    });
+    const [totalContacts, totalAppointments, validatedSales] = await Promise.all([
+      this.prisma.contacts.count({ where: contactWhere }),
+      this.prisma.rendez_vous.count({ where: rdvWhere }),
+      this.prisma.rendez_vous.count({
+        where: {
+          ...rdvWhere,
+          etat: 'Réalisé',
+          resultat: 'Validé',
+        },
+      }),
+    ]);
 
     const conversionRate =
       totalAppointments > 0
@@ -141,29 +145,31 @@ export class StatisticsService {
     const contactWhere = this.buildContactWhere(filters, commercialId);
     const rdvWhere = this.buildRdvWhere(filters, commercialId);
 
-    const [contacts, rdvs] = await Promise.all([
-      this.prisma.contacts.findMany({
+    const [contactGroups, rdvGroups] = await Promise.all([
+      this.prisma.contacts.groupBy({
+        by: ['date_contact'],
         where: contactWhere,
-        select: { date_contact: true },
+        _count: { _all: true },
         orderBy: { date_contact: 'asc' },
       }),
-      this.prisma.rendez_vous.findMany({
+      this.prisma.rendez_vous.groupBy({
+        by: ['date_rdv'],
         where: rdvWhere,
-        select: { date_rdv: true },
+        _count: { _all: true },
         orderBy: { date_rdv: 'asc' },
       }),
     ]);
 
     const contactsGrouped: Record<string, number> = {};
-    for (const c of contacts) {
+    for (const c of contactGroups) {
       const key = formatDateKey(c.date_contact);
-      contactsGrouped[key] = (contactsGrouped[key] || 0) + 1;
+      contactsGrouped[key] = (contactsGrouped[key] || 0) + c._count._all;
     }
 
     const rdvsGrouped: Record<string, number> = {};
-    for (const r of rdvs) {
+    for (const r of rdvGroups) {
       const key = formatDateKey(r.date_rdv);
-      rdvsGrouped[key] = (rdvsGrouped[key] || 0) + 1;
+      rdvsGrouped[key] = (rdvsGrouped[key] || 0) + r._count._all;
     }
 
     const allDates = Array.from(
@@ -207,16 +213,33 @@ export class StatisticsService {
       }
     }
 
-    const rdvs = await this.prisma.rendez_vous.findMany({
+    const groupedByClient = await this.prisma.rendez_vous.groupBy({
+      by: ['client_id'],
       where: rdvWhere,
-      include: { clients: true },
+      _count: { _all: true },
     });
 
+    if (groupedByClient.length === 0) {
+      return [];
+    }
+
+    const clients = await this.prisma.clients.findMany({
+      where: { id: { in: groupedByClient.map((g) => g.client_id) } },
+      select: { id: true, region: true },
+    });
+
+    const regionByClientId = new Map<string, string>();
+    for (const client of clients) {
+      if (client.region) {
+        regionByClientId.set(client.id.toString(), client.region);
+      }
+    }
+
     const regionCounts: Record<string, number> = {};
-    for (const rdv of rdvs) {
-      const region = rdv.clients?.region;
+    for (const g of groupedByClient) {
+      const region = regionByClientId.get(g.client_id.toString());
       if (region) {
-        regionCounts[region] = (regionCounts[region] || 0) + 1;
+        regionCounts[region] = (regionCounts[region] || 0) + g._count._all;
       }
     }
 
@@ -232,53 +255,78 @@ export class StatisticsService {
       userWhere.id = BigInt(commercialId);
     }
 
-    const commerciaux = await this.prisma.users.findMany({
-      where: userWhere,
-      orderBy: { name: 'asc' },
-    });
+    const cWhere: any = {};
+    if (commercialId !== null) {
+      cWhere.commercial_id = BigInt(commercialId);
+    }
+    if (filters.start_date || filters.end_date) {
+      cWhere.date_contact = {};
+      if (filters.start_date) cWhere.date_contact.gte = new Date(filters.start_date);
+      if (filters.end_date) cWhere.date_contact.lte = new Date(filters.end_date);
+    }
+    if (filters.service_id) {
+      cWhere.service_id = BigInt(filters.service_id);
+    }
 
-    const perfData: any[] = [];
+    const rWhere: any = {};
+    if (commercialId !== null) {
+      rWhere.commercial_id = BigInt(commercialId);
+    }
+    if (filters.start_date || filters.end_date) {
+      rWhere.date_rdv = {};
+      if (filters.start_date) rWhere.date_rdv.gte = new Date(filters.start_date);
+      if (filters.end_date) rWhere.date_rdv.lte = new Date(filters.end_date);
+    }
+    if (filters.service_id) {
+      rWhere.service_id = BigInt(filters.service_id);
+    }
 
-    for (const comm of commerciaux) {
-      const cWhere: any = { commercial_id: comm.id };
-      if (filters.start_date || filters.end_date) {
-        cWhere.date_contact = {};
-        if (filters.start_date) cWhere.date_contact.gte = new Date(filters.start_date);
-        if (filters.end_date) cWhere.date_contact.lte = new Date(filters.end_date);
-      }
-      if (filters.service_id) {
-        cWhere.service_id = BigInt(filters.service_id);
-      }
-      const contactsCount = await this.prisma.contacts.count({ where: cWhere });
-
-      const rWhere: any = { commercial_id: comm.id };
-      if (filters.start_date || filters.end_date) {
-        rWhere.date_rdv = {};
-        if (filters.start_date) rWhere.date_rdv.gte = new Date(filters.start_date);
-        if (filters.end_date) rWhere.date_rdv.lte = new Date(filters.end_date);
-      }
-      if (filters.service_id) {
-        rWhere.service_id = BigInt(filters.service_id);
-      }
-
-      const rdvCount = await this.prisma.rendez_vous.count({ where: rWhere });
-      const validatedCount = await this.prisma.rendez_vous.count({
+    const [commerciaux, contactGroups, rdvGroups, validatedGroups] = await Promise.all([
+      this.prisma.users.findMany({
+        where: userWhere,
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.contacts.groupBy({
+        by: ['commercial_id'],
+        where: cWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.rendez_vous.groupBy({
+        by: ['commercial_id'],
+        where: rWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.rendez_vous.groupBy({
+        by: ['commercial_id'],
         where: {
           ...rWhere,
           etat: 'Réalisé',
           resultat: 'Validé',
         },
-      });
+        _count: { _all: true },
+      }),
+    ]);
 
-      perfData.push({
+    const contactsByComm = new Map(
+      contactGroups.map((g) => [g.commercial_id.toString(), g._count._all]),
+    );
+    const rdvsByComm = new Map(
+      rdvGroups.map((g) => [g.commercial_id.toString(), g._count._all]),
+    );
+    const validatedByComm = new Map(
+      validatedGroups.map((g) => [g.commercial_id.toString(), g._count._all]),
+    );
+
+    return commerciaux.map((comm) => {
+      const key = comm.id.toString();
+      return {
         name: comm.name,
-        contacts: contactsCount,
-        appointments: rdvCount,
-        validated: validatedCount,
-      });
-    }
-
-    return perfData;
+        contacts: contactsByComm.get(key) || 0,
+        appointments: rdvsByComm.get(key) || 0,
+        validated: validatedByComm.get(key) || 0,
+      };
+    });
   }
 
   private async calculateServiceStats(filters: any, commercialId: number | null) {
@@ -303,32 +351,44 @@ export class StatisticsService {
       }
     }
 
-    const rdvs = await this.prisma.rendez_vous.findMany({
-      where: rdvWhere,
-      include: { services: true },
-    });
+    const [groupedAll, groupedValidated, servicesList] = await Promise.all([
+      this.prisma.rendez_vous.groupBy({
+        by: ['service_id'],
+        where: rdvWhere,
+        _count: { _all: true },
+      }),
+      this.prisma.rendez_vous.groupBy({
+        by: ['service_id'],
+        where: {
+          ...rdvWhere,
+          etat: 'Réalisé',
+          resultat: 'Validé',
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.services.findMany({
+        select: { id: true, name: true },
+      }),
+    ]);
 
-    const serviceStats: Record<string, { appointments: number; sales: number }> = {};
+    const serviceNameById = new Map(
+      servicesList.map((s) => [s.id.toString(), s.name]),
+    );
+    const validatedByService = new Map(
+      groupedValidated.map((g) => [g.service_id.toString(), g._count._all]),
+    );
 
-    for (const rdv of rdvs) {
-      const serviceName = rdv.services?.name;
-      if (!serviceName) continue;
-
-      if (!serviceStats[serviceName]) {
-        serviceStats[serviceName] = { appointments: 0, sales: 0 };
-      }
-
-      serviceStats[serviceName].appointments++;
-      if (rdv.etat === 'Réalisé' && rdv.resultat === 'Validé') {
-        serviceStats[serviceName].sales++;
-      }
+    const result: { name: string; appointments: number; sales: number }[] = [];
+    for (const g of groupedAll) {
+      const key = g.service_id.toString();
+      const name = serviceNameById.get(key);
+      if (!name) continue;
+      result.push({
+        name,
+        appointments: g._count._all,
+        sales: validatedByService.get(key) || 0,
+      });
     }
-
-    const result = Object.entries(serviceStats).map(([name, data]) => ({
-      name,
-      appointments: data.appointments,
-      sales: data.sales,
-    }));
 
     result.sort((a, b) => b.sales - a.sales);
 

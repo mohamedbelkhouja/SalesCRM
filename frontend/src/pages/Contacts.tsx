@@ -78,12 +78,11 @@ const Contacts: React.FC = () => {
 
   const loadFormData = async () => {
     try {
-      // Get services
-      const resServices = await api.get('/services?only_active=1');
+      const [resServices, resClients] = await Promise.all([
+        api.get('/services?only_active=1'),
+        api.get('/clients'),
+      ]);
       setServices(resServices.data);
-
-      // Get clients
-      const resClients = await api.get('/clients');
       setClients(resClients.data);
     } catch (err) {
       console.error(err);
