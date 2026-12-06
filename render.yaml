@@ -61,3 +61,19 @@ services:
       - key: MAIL_FROM_NAME
 
         value: SalesCRM
+
+      - key: MAIL_WEBHOOK_URL
+
+        sync: false
+
+      - key: MAIL_WEBHOOK_SECRET
+
+        sync: false
+
+      - key: RESEND_API_KEY
+
+        sync: false
+
+      - key: BREVO_API_KEY
+
+        sync: false

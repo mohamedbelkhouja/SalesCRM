@@ -22,8 +22,14 @@ export class MailService {
         greetingTimeout: 4000,
         socketTimeout: 6000,
       });
-    } else {
-      this.logger.warn('SMTP configuration incomplete. Emails will not be sent.');
+    } else if (
+      !process.env.RESEND_API_KEY &&
+      !process.env.BREVO_API_KEY &&
+      !process.env.MAIL_WEBHOOK_URL
+    ) {
+      this.logger.warn(
+        'No email transport configured (RESEND_API_KEY, BREVO_API_KEY, MAIL_WEBHOOK_URL, or SMTP). Emails will not be sent.',
+      );
     }
   }
 
@@ -31,11 +37,6 @@ export class MailService {
     user: { name: string; email: string },
     temporaryPassword: string,
   ): Promise<boolean> {
-    if (!this.transporter) {
-      this.logger.warn(`Email not sent to ${user.email} (Transporter not configured)`);
-      return false;
-    }
-
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
     const loginUrl = `${frontendUrl.replace(/\/$/, '')}/login`;
     const appName = 'SalesCRM';
@@ -79,22 +80,7 @@ export class MailService {
     </html>
     `;
 
-    try {
-      const fromAddress = process.env.MAIL_FROM_ADDRESS || 'noreply@crm.com';
-      const fromName = process.env.MAIL_FROM_NAME || 'SalesCRM';
-
-      await this.transporter.sendMail({
-        from: `"${fromName}" <${fromAddress}>`,
-        to: user.email,
-        subject: 'Votre compte commercial a été créé',
-        html,
-      });
-
-      return true;
-    } catch (err: any) {
-      this.logger.error(`Failed to send commercial welcome email to ${user.email}: ${err.message}`);
-      return false;
-    }
+    return this.sendMail(user.email, 'Votre compte commercial a été créé', html);
   }
 
   async sendRdvNotificationEmail(
@@ -108,8 +94,6 @@ export class MailService {
       remarque?: string | null;
     },
   ): Promise<boolean> {
-    if (!this.transporter) return false;
-
     const titre = 'Rendez-vous commercial imminent';
     const html = `
     <html>
@@ -177,11 +161,31 @@ export class MailService {
   }
 
   async sendMail(to: string, subject: string, html: string): Promise<boolean> {
-    if (!this.transporter) return false;
-    try {
-      const fromAddress = process.env.MAIL_FROM_ADDRESS || 'noreply@crm.com';
-      const fromName = process.env.MAIL_FROM_NAME || 'SalesCRM';
+    const fromAddress = process.env.MAIL_FROM_ADDRESS || 'onboarding@resend.dev';
+    const fromName = process.env.MAIL_FROM_NAME || 'SalesCRM';
 
+    // 1. HTTPS Webhook (e.g., free Google Apps Script Web App using your own Gmail)
+    if (process.env.MAIL_WEBHOOK_URL) {
+      return this.sendViaWebhook(to, subject, html, fromName);
+    }
+
+    // 2. Resend HTTPS API (works over port 443 on Render Free Tier)
+    if (process.env.RESEND_API_KEY) {
+      return this.sendViaResend(to, subject, html, fromName, fromAddress);
+    }
+
+    // 3. Brevo HTTPS API (works over port 443 on Render Free Tier)
+    if (process.env.BREVO_API_KEY) {
+      return this.sendViaBrevo(to, subject, html, fromName, fromAddress);
+    }
+
+    // 4. Fallback: Nodemailer SMTP (local dev / paid Render plans)
+    if (!this.transporter) {
+      this.logger.warn(`Email not sent to ${to} (No mail transport configured)`);
+      return false;
+    }
+
+    try {
       await this.transporter.sendMail({
         from: `"${fromName}" <${fromAddress}>`,
         to,
@@ -190,7 +194,109 @@ export class MailService {
       });
       return true;
     } catch (err: any) {
-      this.logger.error(`Failed to send email to ${to}: ${err.message}`);
+      this.logger.error(`Failed to send email via SMTP to ${to}: ${err.message}`);
+      return false;
+    }
+  }
+
+  private async sendViaWebhook(
+    to: string,
+    subject: string,
+    html: string,
+    fromName: string,
+  ): Promise<boolean> {
+    try {
+      const response = await fetch(process.env.MAIL_WEBHOOK_URL!, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to,
+          subject,
+          html,
+          fromName,
+          secret: process.env.MAIL_WEBHOOK_SECRET || '',
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      const body = await response.text();
+      if (!response.ok || body.includes('"ok":false')) {
+        this.logger.error(`Mail webhook failed (${response.status}): ${body}`);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      this.logger.error(`Failed to send email via webhook to ${to}: ${err.message}`);
+      return false;
+    }
+  }
+
+  private async sendViaResend(
+    to: string,
+    subject: string,
+    html: string,
+    fromName: string,
+    fromAddress: string,
+  ): Promise<boolean> {
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        },
+        body: JSON.stringify({
+          from: `${fromName} <${fromAddress}>`,
+          to: [to],
+          subject,
+          html,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        this.logger.error(`Resend API error (${response.status}): ${errText}`);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      this.logger.error(`Failed to send email via Resend to ${to}: ${err.message}`);
+      return false;
+    }
+  }
+
+  private async sendViaBrevo(
+    to: string,
+    subject: string,
+    html: string,
+    fromName: string,
+    fromAddress: string,
+  ): Promise<boolean> {
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'api-key': process.env.BREVO_API_KEY!,
+        },
+        body: JSON.stringify({
+          sender: { name: fromName, email: fromAddress },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        this.logger.error(`Brevo API error (${response.status}): ${errText}`);
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      this.logger.error(`Failed to send email via Brevo to ${to}: ${err.message}`);
       return false;
     }
   }
