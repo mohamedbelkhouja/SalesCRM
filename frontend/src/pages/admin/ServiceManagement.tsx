@@ -111,7 +111,6 @@ const ServiceManagement: React.FC = () => {
             Prestations de Service
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Gérer les offres de prestations proposées lors des démarchages et rendez-vous commerciaux.
           </p>
         </div>
         <button

@@ -135,7 +135,6 @@ const UserManagement: React.FC = () => {
             Comptes Commerciaux
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Créer, éditer ou suspendre des comptes commerciaux. Les comptes désactivés ne peuvent plus se connecter.
           </p>
         </div>
         <button

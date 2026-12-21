@@ -216,11 +216,6 @@ const Appointments: React.FC = () => {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-heading">
             Rendez-vous Clients
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {user?.role === 'admin' 
-              ? 'Consulter le planning global des rendez-vous et opportunités de vente' 
-              : 'Gérer vos rendez-vous planifiés et renseigner les résultats des rencontres'}
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rdvs.length > 0 && (

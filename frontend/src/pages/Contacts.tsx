@@ -154,11 +154,6 @@ const Contacts: React.FC = () => {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-heading">
             Historique des Contacts
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {user?.role === 'admin'
-              ? 'Consulter le journal global des interactions commerciales'
-              : 'Enregistrer vos appels, emails et visites et programmer vos rappels'}
-          </p>
         </div>
         {user?.role === 'commercial' && (
           <button

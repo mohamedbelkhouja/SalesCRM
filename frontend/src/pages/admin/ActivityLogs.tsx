@@ -85,9 +85,6 @@ const ActivityLogs: React.FC = () => {
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-heading">
           Journal d'Activité Système
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Consulter l'historique d'audit des actions critiques effectuées par les utilisateurs (créations, modifications, etc.).
-        </p>
       </div>
 
       {/* SEARCH BAR */}
