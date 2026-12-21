@@ -212,11 +212,6 @@ const Clients: React.FC = () => {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white font-heading">
             Portefeuille Clients
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {user?.role === 'admin' 
-              ? 'Consulter et administrer l\'ensemble des clients CRM' 
-              : 'Gérer vos fiches clients et coordonner les interactions'}
-          </p>
         </div>
         <button
           onClick={openAddModal}
