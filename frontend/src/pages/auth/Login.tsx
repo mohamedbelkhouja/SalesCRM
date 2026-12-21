@@ -110,7 +110,6 @@ const Login: React.FC = () => {
         <div className="my-auto space-y-7 relative z-10 max-w-lg">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 dark:bg-primary/15 border border-primary/20 text-primary text-xs font-semibold tracking-wide">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Plateforme intelligente</span>
           </div>
           
           <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-slate-900 dark:text-white leading-[1.1]">

@@ -33,6 +33,14 @@ const dateKey = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
+// The API may send "2026-12-25" or a full timestamp such as
+// "2026-12-24T23:00:00.000000Z". Always return the local "YYYY-MM-DD".
+const toDateKey = (value?: string) => {
+  if (!value) return '';
+  if (/(Z|[+-]\d{2}:?\d{2})$/.test(value)) return dateKey(new Date(value));
+  return value.substring(0, 10);
+};
+
 const formatDate = (date: Date) =>
   date.toLocaleDateString('fr-FR', {
     month: 'long',
@@ -116,7 +124,7 @@ export default function Calendars() {
           type: 'appointment',
           title: `RDV: ${clientName}`,
           subtitle: serviceName,
-          date: rdv.date_rdv,
+          date: toDateKey(rdv.date_rdv),
           startTime: rdv.heure.substring(0, 5),
           endTime: calculateEndTime(rdv.heure.substring(0, 5)),
           color: rdv.etat === 'Réalisé' 
@@ -220,7 +228,7 @@ export default function Calendars() {
         type: 'appointment',
         client_id: orig.client_id?.toString() || '',
         service_id: orig.service_id?.toString() || '',
-        date: orig.date_rdv,
+        date: toDateKey(orig.date_rdv),
         heure: orig.heure.substring(0, 5),
         etat: orig.etat,
         resultat: orig.resultat || '',
