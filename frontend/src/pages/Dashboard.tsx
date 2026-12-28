@@ -318,13 +318,10 @@ const Dashboard: React.FC = () => {
 
       {/* KPI CARDS: sales is the main one */}
       <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-        <div className={`${CARD} sm:col-span-3 lg:col-span-2 flex items-center gap-5`}>
-          <div className="w-20 h-20 shrink-0 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center text-2xl font-bold">
-            TND
-          </div>
+        <div className={`${CARD} sm:col-span-3 lg:col-span-2 flex items-center`}>
           <div>
             <span className="text-base text-slate-600 dark:text-slate-300">Ventes validées</span>
-            <p className="text-3xl font-bold text-slate-900 dark:text-white">
+            <p className="text-3xl font-bold text-slate-900 dark:text-white mt-1">
               {isLoading ? '…' : summary.validated_sales}
             </p>
           </div>
