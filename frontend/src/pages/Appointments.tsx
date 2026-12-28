@@ -156,7 +156,7 @@ const Appointments: React.FC = () => {
     setEditingRdv(rdv);
     setClientId(rdv.client_id.toString());
     setServiceId(rdv.service_id.toString());
-    setDateRdv(rdv.date_rdv);
+    setDateRdv(rdv.date_rdv ? rdv.date_rdv.split('T')[0] : '');
     setHeure(rdv.heure.substring(0, 5));
     setEtat(rdv.etat);
     setResultat(rdv.resultat || '');
