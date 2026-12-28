@@ -37,8 +37,12 @@ export class MailService {
     user: { name: string; email: string },
     temporaryPassword: string,
   ): Promise<boolean> {
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-    const loginUrl = `${frontendUrl.replace(/\/$/, '')}/login`;
+    const rawFrontendUrl = (process.env.FRONTEND_URL || 'https://sales-crm-eight.vercel.app').replace(/\/$/, '');
+    const frontendUrl =
+      rawFrontendUrl === 'https://sales-crm.vercel.app'
+        ? 'https://sales-crm-eight.vercel.app'
+        : rawFrontendUrl;
+    const loginUrl = `${frontendUrl}/login`;
     const appName = 'SalesCRM';
 
     const html = `

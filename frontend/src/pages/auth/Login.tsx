@@ -14,8 +14,25 @@ import {
   Moon,
   Sparkles,
   CheckCircle2,
-  ArrowRight
+  ArrowRight,
+  ShieldCheck,
+  Briefcase
 } from 'lucide-react';
+
+const DEMO_ACCOUNTS = [
+  {
+    role: 'Administrateur',
+    email: 'admin@crm.com',
+    password: 'admin123',
+    icon: ShieldCheck,
+  },
+  {
+    role: 'Commercial',
+    email: 'ahmed@crm.com',
+    password: 'comm123',
+    icon: Briefcase,
+  },
+];
 
 const Login: React.FC = () => {
   const { login } = useAuth();
@@ -69,6 +86,53 @@ const Login: React.FC = () => {
       setIsLoading(false);
     }
   };
+
+  const fillDemoAccount = (demoEmail: string, demoPassword: string) => {
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    setError(null);
+  };
+
+  const renderDemoAccounts = () => (
+    <div className="p-4 rounded-2xl bg-white/70 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 backdrop-blur-sm space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          Comptes de démonstration
+        </p>
+        <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+          Accès évaluation
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-2.5">
+        {DEMO_ACCOUNTS.map(({ role, email: demoEmail, password: demoPassword, icon: Icon }) => (
+          <button
+            key={demoEmail}
+            type="button"
+            onClick={() => fillDemoAccount(demoEmail, demoPassword)}
+            className="w-full text-left flex items-start gap-3 p-3 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 hover:border-primary/40 dark:hover:border-primary/40 hover:bg-primary/5 dark:hover:bg-primary/10 transition-all cursor-pointer group"
+          >
+            <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5 group-hover:bg-primary group-hover:text-white transition-colors">
+              <Icon className="w-4 h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{role}</p>
+                <span className="text-[11px] font-medium text-primary opacity-80 group-hover:opacity-100">
+                  Remplir
+                </span>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-mono truncate">
+                {demoEmail}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                Mot de passe : <span className="text-slate-700 dark:text-slate-200 font-semibold">{demoPassword}</span>
+              </p>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-screen w-full flex bg-gradient-to-br from-slate-50 via-white to-slate-100/70 dark:from-[#070917] dark:via-[#0a0c1a] dark:to-[#060814] text-slate-900 dark:text-white overflow-hidden relative font-sans transition-colors duration-300">
@@ -138,6 +202,11 @@ const Login: React.FC = () => {
                 <p className="text-xs text-slate-500 dark:text-slate-400">Planification en un clic, motifs obligatoires</p>
               </div>
             </div>
+          </div>
+
+          {/* Temporary Demo Credentials for Professors */}
+          <div className="pt-2">
+            {renderDemoAccounts()}
           </div>
         </div>
 
@@ -269,6 +338,11 @@ const Login: React.FC = () => {
               )}
 
             </form>
+          </div>
+
+          {/* Temporary Demo Credentials on smaller screens */}
+          <div className="lg:hidden">
+            {renderDemoAccounts()}
           </div>
 
           {/* Footer */}

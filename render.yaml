@@ -28,7 +28,7 @@ services:
 
       - key: FRONTEND_URL
 
-        sync: false
+        value: "https://sales-crm-eight.vercel.app"
 
       - key: JWT_SECRET
 
